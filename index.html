@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas 3D — Accessible Idea &amp; Project Mind Map</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.170.0",
+        "three/addons/": "https://esm.sh/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-viewport">Skip to mind map</a>
+
+  <!-- Screen reader live announcer -->
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◈</span>
+      <div>
+        <h1 class="brand-title">Atlas 3D</h1>
+        <p class="brand-subtitle">Accessible Idea &amp; Project Mind Map</p>
+      </div>
+    </div>
+
+    <div class="toolbar" role="toolbar" aria-label="Mind map controls">
+      <div class="search-wrap">
+        <label for="search-input" class="sr-only">Search ideas and projects</label>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search ideas, tags… (/)"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="segmented" role="group" aria-label="View mode">
+        <button
+          id="btn-view-3d"
+          type="button"
+          class="seg-btn active"
+          aria-pressed="true"
+        >
+          3D Graph
+        </button>
+        <button
+          id="btn-view-2d"
+          type="button"
+          class="seg-btn"
+          aria-pressed="false"
+        >
+          2D Correlation
+        </button>
+      </div>
+
+      <button
+        id="btn-reduced-motion"
+        type="button"
+        class="tool-btn"
+        aria-pressed="false"
+        title="Toggle reduced motion (M)"
+      >
+        <span aria-hidden="true">⏸</span> Motion: On
+      </button>
+
+      <button
+        id="btn-high-contrast"
+        type="button"
+        class="tool-btn"
+        aria-pressed="false"
+        title="Toggle high contrast"
+      >
+        <span aria-hidden="true">◐</span> Contrast
+      </button>
+
+      <button
+        id="btn-add-node"
+        type="button"
+        class="tool-btn primary"
+      >
+        + Add Idea
+      </button>
+
+      <button
+        id="btn-shortcuts"
+        type="button"
+        class="tool-btn icon-only"
+        aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts (?)"
+      >
+        ?
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Panel: Synchronized Accessible Tree / Outline -->
+    <aside class="sidebar" aria-label="Ideas and clusters outline">
+      <div class="panel-header">
+        <h2>Clusters &amp; Nodes</h2>
+        <span id="node-count" class="badge">0 nodes</span>
+      </div>
+
+      <div class="cluster-filters" role="group" aria-label="Filter by cluster">
+        <button type="button" class="chip active" data-cluster="all" aria-pressed="true">All</button>
+        <button type="button" class="chip" data-cluster="self" aria-pressed="false">
+          <span class="shape-dot self-dot" aria-hidden="true"></span>Me
+        </button>
+        <button type="button" class="chip" data-cluster="relational" aria-pressed="false">
+          <span class="shape-dot circle" aria-hidden="true"></span>Relational
+        </button>
+        <button type="button" class="chip" data-cluster="virtue" aria-pressed="false">
+          <span class="shape-dot diamond" aria-hidden="true"></span>Virtue
+        </button>
+        <button type="button" class="chip" data-cluster="civic" aria-pressed="false">
+          <span class="shape-dot square" aria-hidden="true"></span>Justice
+        </button>
+        <button type="button" class="chip" data-cluster="practice" aria-pressed="false">
+          <span class="shape-dot triangle" aria-hidden="true"></span>Practice
+        </button>
+      </div>
+
+      <div class="rel-filters" role="group" aria-label="Filter by connection meaning">
+        <span class="rel-filters-label">Connections:</span>
+        <button type="button" class="chip active" data-rel="all" aria-pressed="true">All</button>
+        <button type="button" class="chip" data-rel="grounds" aria-pressed="false">
+          <span class="edge-swatch solid-cyan" aria-hidden="true"></span>Grounds
+        </button>
+        <button type="button" class="chip" data-rel="reinforces" aria-pressed="false">
+          <span class="edge-swatch solid-green" aria-hidden="true"></span>Reinforces
+        </button>
+        <button type="button" class="chip" data-rel="tensions" aria-pressed="false">
+          <span class="edge-swatch dashed-amber" aria-hidden="true"></span>Tension
+        </button>
+        <button type="button" class="chip" data-rel="expresses" aria-pressed="false">
+          <span class="edge-swatch dashed-pink" aria-hidden="true"></span>Expresses
+        </button>
+      </div>
+
+      <nav class="tree-nav" aria-label="Synchronized mind map outline">
+        <ul id="outline-tree" class="outline-tree" role="tree"></ul>
+      </nav>
+    </aside>
+
+    <!-- Center: 3D WebGL Canvas + Projected Labels + 2D Fallback -->
+    <main id="main-viewport" class="viewport" tabindex="-1" aria-label="Interactive mind map canvas">
+      <div id="scene-3d-container" class="scene-layer" aria-hidden="false">
+        <canvas id="mindmap-canvas" aria-label="3D mind map visualization. Use the outline panel or arrow keys to navigate nodes."></canvas>
+        <div id="label-layer" class="label-layer" aria-hidden="true"></div>
+      </div>
+
+      <div id="scene-2d-container" class="scene-2d-layer hidden" aria-label="2D correlation map">
+        <svg id="svg-2d-edges" class="svg-2d-edges" aria-hidden="true"></svg>
+        <div id="nodes-2d-grid" class="nodes-2d-grid" role="list"></div>
+      </div>
+
+      <!-- Camera & quick controls -->
+      <div class="canvas-hud" role="group" aria-label="Camera and sky controls">
+        <button id="btn-exit-house" type="button" class="hud-btn exit-house hidden" title="Return to outdoor valley">← Exit House</button>
+        <button id="btn-sky-sync" type="button" class="hud-btn" title="Synced to British Columbia time (click to preview phases)">BC: Auto</button>
+        <button id="btn-zoom-in" type="button" class="hud-btn" aria-label="Zoom in (+)">+</button>
+        <button id="btn-zoom-out" type="button" class="hud-btn" aria-label="Zoom out (-)">−</button>
+        <button id="btn-reset-cam" type="button" class="hud-btn" aria-label="Reset camera (R)">Reset</button>
+      </div>
+
+      <div class="legend-bar" aria-label="Connection and cluster legend">
+        <span><span class="shape-dot self-dot" aria-hidden="true"></span> Center (Me)</span>
+        <span><span class="edge-swatch solid-cyan" aria-hidden="true"></span> Grounds</span>
+        <span><span class="edge-swatch solid-green" aria-hidden="true"></span> Reinforces</span>
+        <span><span class="edge-swatch dashed-amber" aria-hidden="true"></span> In Tension</span>
+        <span><span class="edge-swatch dashed-pink" aria-hidden="true"></span> Expresses</span>
+      </div>
+    </main>
+
+    <!-- Right Panel: Selected Node Inspector & Relationship Traversal -->
+    <aside class="inspector" aria-label="Selected node details">
+      <div class="panel-header">
+        <h2>Inspector</h2>
+        <span id="inspector-status" class="status-pill">Active</span>
+      </div>
+
+      <div id="inspector-content" class="inspector-body">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+  </div>
+
+  <!-- Keyboard Shortcuts Dialog -->
+  <dialog id="shortcuts-dialog" class="modal" aria-labelledby="shortcuts-title">
+    <div class="modal-header">
+      <h2 id="shortcuts-title">Keyboard &amp; Accessibility Shortcuts</h2>
+      <button type="button" class="close-btn" data-close-dialog aria-label="Close dialog">✕</button>
+    </div>
+    <div class="modal-body">
+      <dl class="shortcut-list">
+        <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move between nodes in the outline / scene</dd></div>
+        <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Jump to previous / next connected neighbor</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>Focus camera on selected node</dd></div>
+        <div><dt><kbd>+</kbd> / <kbd>-</kbd></dt><dd>Zoom camera in / out</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Reset camera view</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>Switch between 3D Graph and 2D Correlation view</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Toggle Reduced Motion mode</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>Open keyboard shortcuts</dd></div>
+        <div><dt><kbd>Double-click</kbd></dt><dd>Edit idea text &amp; break down into sub-sections</dd></div>
+      </dl>
+    </div>
+  </dialog>
+
+  <!-- Add Idea Dialog -->
+  <dialog id="add-node-dialog" class="modal" aria-labelledby="add-node-title">
+    <div class="modal-header">
+      <h2 id="add-node-title">Add Idea or Project</h2>
+      <button type="button" class="close-btn" data-close-dialog aria-label="Close dialog">✕</button>
+    </div>
+    <form id="add-node-form" class="modal-body form-grid">
+      <label>
+        <span>Title</span>
+        <input id="new-title" type="text" required maxlength="48" placeholder="e.g., Voice Command Palette" />
+      </label>
+
+      <label>
+        <span>Cluster</span>
+        <select id="new-cluster">
+          <option value="relational">Relational Ethics (Sphere)</option>
+          <option value="virtue">Character &amp; Virtue (Diamond)</option>
+          <option value="civic">Justice &amp; Duty (Cube)</option>
+          <option value="practice">Lived Practice (Tetrahedron)</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Status</span>
+        <select id="new-status">
+          <option value="idea">Idea</option>
+          <option value="prototype">Prototype</option>
+          <option value="active">Active</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Connect to</span>
+        <select id="new-connect"></select>
+      </label>
+
+      <label>
+        <span>Relationship</span>
+        <select id="new-rel">
+          <option value="grounds">Grounds</option>
+          <option value="reinforces">Reinforces</option>
+          <option value="tensions">In Tension With</option>
+          <option value="expresses">Expresses</option>
+        </select>
+      </label>
+
+      <label class="full-span">
+        <span>Description</span>
+        <textarea id="new-desc" rows="3" required placeholder="What is this idea and why does it matter?"></textarea>
+      </label>
+
+      <div class="modal-actions full-span">
+        <button type="button" class="tool-btn" data-close-dialog>Cancel</button>
+        <button type="submit" class="tool-btn primary">Add to Mind Map</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Edit & Break Down Idea Dialog (opened on double-click) -->
+  <dialog id="edit-node-dialog" class="modal" aria-labelledby="edit-node-dialog-title">
+    <div class="modal-header">
+      <h2 id="edit-node-dialog-title">Edit &amp; Break Down Idea</h2>
+      <button type="button" class="close-btn" data-close-dialog aria-label="Close dialog">✕</button>
+    </div>
+    <form id="edit-node-form" class="modal-body form-grid">
+      <label class="full-span">
+        <span>Idea Title</span>
+        <input id="modal-edit-title" type="text" required maxlength="60" />
+      </label>
+
+      <label>
+        <span>Cluster</span>
+        <select id="modal-edit-cluster">
+          <option value="self">Center (Me)</option>
+          <option value="relational">Relational Ethics (Sphere)</option>
+          <option value="virtue">Character &amp; Virtue (Diamond)</option>
+          <option value="civic">Justice &amp; Duty (Cube)</option>
+          <option value="practice">Lived Practice (Tetrahedron)</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Status</span>
+        <select id="modal-edit-status">
+          <option value="active">Active</option>
+          <option value="prototype">Prototype</option>
+          <option value="idea">Idea</option>
+        </select>
+      </label>
+
+      <label class="full-span">
+        <span>Description</span>
+        <textarea id="modal-edit-desc" rows="3" required></textarea>
+      </label>
+
+      <label class="full-span">
+        <span>Tags (comma-separated)</span>
+        <input id="modal-edit-tags" type="text" placeholder="e.g., care, listening, balance" />
+      </label>
+
+      <div class="breakdown-box full-span">
+        <label>
+          <span>Break Down Into Sub-Sections (optional — one per line)</span>
+          <textarea
+            id="modal-breakdown-lines"
+            rows="3"
+            placeholder="e.g.&#10;Active Listening&#10;Perspective Taking&#10;Compassionate Boundaries"
+          ></textarea>
+        </label>
+        <label>
+          <span>Sub-Section Connection Meaning</span>
+          <select id="modal-breakdown-rel">
+            <option value="expresses">Expresses</option>
+            <option value="grounds">Grounds</option>
+            <option value="reinforces">Reinforces</option>
+            <option value="tensions">In Tension With</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="modal-actions full-span">
+        <button type="button" class="tool-btn" data-close-dialog>Cancel</button>
+        <button type="submit" class="tool-btn primary">Save &amp; Update</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
